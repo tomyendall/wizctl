@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 if [[ ${EUID} -ne 0 ]]; then
-  echo "Please run this installer as root: sudo ./install.sh" >&2
+  echo "Please run this installer as root: sudo bash ./install.sh" >&2
   exit 1
 fi
 
@@ -63,6 +63,10 @@ WIZ_BULB_FILE=/var/lib/wizctl/bulb.json
 WIZ_BROADCAST_ADDR=255.255.255.255
 EOF
 fi
+
+grep -q '^WIZCTL_PORT=' /etc/default/wizctl || echo 'WIZCTL_PORT=8000' >> /etc/default/wizctl
+grep -q '^WIZ_BULB_FILE=' /etc/default/wizctl || echo 'WIZ_BULB_FILE=/var/lib/wizctl/bulb.json' >> /etc/default/wizctl
+grep -q '^WIZ_BROADCAST_ADDR=' /etc/default/wizctl || echo 'WIZ_BROADCAST_ADDR=255.255.255.255' >> /etc/default/wizctl
 
 install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 /var/lib/wizctl
 systemctl daemon-reload
