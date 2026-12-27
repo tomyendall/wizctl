@@ -26,7 +26,7 @@ the screen goes dark with it.
 - **Discovery + manual add** — auto-discovers bulbs via UDP broadcast, with
   a fallback to add a bulb directly by IP (useful when broadcast discovery
   doesn't work — see [Troubleshooting](#troubleshooting)).
-- **Power, brightness (10–100%)**
+- **Power, brightness (0–100%)**
 - **White** — a continuous 2200K–6500K temperature slider, plus quick presets
   for the bulb's built-in white looks (Warm White, Daylight, Cool White,
   Night Light, Golden White, Dim-to-Warm, etc).
@@ -124,6 +124,36 @@ Visit `http://<host-ip>:8000` from any device on the LAN. `backend/app/main.py`
 mounts `frontend/dist` and serves `index.html` for any non-API route, so this
 is a single process end to end.
 
+## Installing as a systemd service (Linux)
+
+On a system with Python 3.11+, Node.js 18+, npm, rsync, and systemd installed,
+clone the repository and run the installer from its root:
+
+```bash
+git clone https://github.com/tomyendall/wizctl.git
+cd wizctl
+sudo bash ./install.sh
+```
+
+The installer builds the frontend, creates a dedicated unprivileged `wizctl`
+account, installs the application under `/opt/wizctl`, creates a Python
+virtual environment, and enables `wizctl.service`. The service listens on
+port 8000 by default.
+
+Configuration is in `/etc/default/wizctl`. You can change `WIZCTL_PORT` or
+`WIZ_BROADCAST_ADDR` there. The saved bulb list is stored separately at
+`/var/lib/wizctl/bulb.json` and survives application upgrades.
+
+Useful service commands:
+
+```bash
+sudo systemctl status wizctl
+sudo journalctl -u wizctl -f
+sudo systemctl restart wizctl
+```
+
+To upgrade, run `sudo bash ./install.sh` again from the updated checkout.
+
 ## API summary
 
 REST (JSON):
@@ -134,7 +164,7 @@ REST (JSON):
   broadcast discovery entirely
 - `GET /api/bulbs/{ip}/state` — normalized current state
 - `POST /api/bulbs/{ip}/power` `{on}`
-- `POST /api/bulbs/{ip}/brightness` `{brightness: 10-100}`
+- `POST /api/bulbs/{ip}/brightness` `{brightness: 0-100}`
 - `POST /api/bulbs/{ip}/color` `{r,g,b}`
 - `POST /api/bulbs/{ip}/temp` `{kelvin: 2200-6500}`
 - `POST /api/bulbs/{ip}/scene` `{sceneId, speed?: 10-200}` — `speed` only
