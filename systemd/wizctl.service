@@ -1,0 +1,26 @@
+[Unit]
+Description=WiZ Local Bulb Controller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wizctl
+Group=wizctl
+WorkingDirectory=/opt/wizctl/backend
+EnvironmentFile=-/etc/default/wizctl
+ExecStart=/opt/wizctl/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${WIZCTL_PORT}
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0027
+StateDirectory=wizctl
+StateDirectoryMode=0750
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/wizctl
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
