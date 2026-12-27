@@ -228,8 +228,10 @@ class WizManager:
         return self._normalize(ip, state)
 
     def _normalize(self, ip: str, state) -> BulbState:
-        on = bool(state.get_state())
         brightness = brightness_to_pct(state.get_brightness())
+        # A zero-brightness bulb is treated as off in the UI even if its
+        # protocol-level power flag remains on.
+        on = bool(state.get_state()) and brightness > 0
         rgb = state.get_rgb()
         kelvin = state.get_colortemp()
 
