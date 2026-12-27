@@ -8,3 +8,6 @@ frontend/dist/
 frontend/tsconfig.tsbuildinfo
 
 .DS_Store
+
+# Local WiZ bulb IPs and names
+backend/bulb.json
