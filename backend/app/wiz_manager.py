@@ -1,6 +1,8 @@
 import asyncio
+import json
 import logging
 import os
+from pathlib import Path
 from typing import Optional
 
 from pywizlight import wizlight, PilotBuilder
@@ -26,6 +28,7 @@ COMMAND_TIMEOUT = 3.0
 STATE_TIMEOUT = 3.0
 
 DEFAULT_BROADCAST = os.environ.get("WIZ_BROADCAST_ADDR", "255.255.255.255")
+BULB_FILE = Path(__file__).resolve().parent.parent / "bulb.json"
 
 # Built-in WiZ "scenes" that are actually static white looks rather than
 # moving/color effects — surfaced as White presets in the UI instead of the
@@ -39,7 +42,7 @@ EXCLUDED_SCENE_IDS = {1000, *range(256, 266)}
 
 
 def brightness_to_255(pct: int) -> int:
-    return round(max(10, min(100, pct)) * 255 / 100)
+    return round(max(0, min(100, pct)) * 255 / 100)
 
 
 def brightness_to_pct(value: Optional[int]) -> int:
@@ -55,6 +58,7 @@ class WizManager:
         self.broadcast_space = broadcast_space
         self._bulbs_by_ip: dict[str, wizlight] = {}
         self._info_cache: list[BulbInfo] = []
+        self._manual_bulbs: dict[str, BulbInfo] = {}
         self._lock = asyncio.Lock()
 
     async def discover(self, force: bool = False) -> list[BulbInfo]:
@@ -89,8 +93,56 @@ class WizManager:
                     mac = None
                 infos.append(BulbInfo(ip=ip, mac=mac, name=name))
 
-            self._info_cache = infos
-            return infos
+            # Preserve manually registered bulbs that broadcast discovery misses.
+            discovered = {info.ip: info for info in infos}
+            for ip, info in self._manual_bulbs.items():
+                discovered.setdefault(ip, info)
+            self._info_cache = list(discovered.values())
+            return self._info_cache
+
+    async def load_saved_bulbs(self) -> bool:
+        """Load saved manual bulbs; return True if at least one responds."""
+        if not BULB_FILE.exists():
+            return False
+        try:
+            raw = json.loads(BULB_FILE.read_text(encoding="utf-8"))
+            if not isinstance(raw, list):
+                raise ValueError("expected a JSON list")
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            logger.warning("Could not load saved bulbs from %s: %s", BULB_FILE, exc)
+            return False
+
+        saved: dict[str, BulbInfo] = {}
+        for entry in raw:
+            try:
+                info = BulbInfo.model_validate(entry)
+                saved[info.ip] = info
+            except Exception as exc:
+                logger.warning("Skipping invalid saved bulb entry %r: %s", entry, exc)
+        if not saved:
+            return False
+
+        async with self._lock:
+            self._manual_bulbs.update(saved)
+            self._info_cache = list(self._manual_bulbs.values())
+            reachable = False
+            for ip in saved:
+                bulb = self._get_or_create(ip)
+                try:
+                    await asyncio.wait_for(bulb.updateState(), timeout=STATE_TIMEOUT)
+                    reachable = True
+                except BULB_ERRORS as exc:
+                    logger.info("Saved bulb %s did not respond: %s", ip, exc)
+                    self._drop(ip)
+            return reachable
+
+    def _save_manual_bulbs(self) -> None:
+        """Write the manual bulb list atomically."""
+        BULB_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temp_file = BULB_FILE.with_suffix(".tmp")
+        data = [info.model_dump() for info in self._manual_bulbs.values()]
+        temp_file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        temp_file.replace(BULB_FILE)
 
     async def add_bulb_by_ip(self, ip: str) -> BulbInfo:
         """Add a bulb directly by IP, bypassing UDP broadcast discovery.
@@ -122,7 +174,9 @@ class WizManager:
                 mac = None
 
             info = BulbInfo(ip=ip, mac=mac, name=name)
+            self._manual_bulbs[ip] = info
             self._info_cache = [b for b in self._info_cache if b.ip != ip] + [info]
+            self._save_manual_bulbs()
             return info
 
     def _get_or_create(self, ip: str) -> wizlight:
