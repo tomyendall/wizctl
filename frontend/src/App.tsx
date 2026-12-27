@@ -17,6 +17,7 @@ import { useBulbState } from "./hooks/useBulbState";
 import { api } from "./lib/api";
 
 const LAST_IP_KEY = "wiz-controller:last-ip";
+const LAST_BRIGHTNESS_PREFIX = "wiz-controller:last-brightness:";
 const DEFAULT_SPEED = 100;
 
 function noop() {
@@ -61,6 +62,31 @@ export default function App() {
 
   const { state, connected } = useBulbState(selectedIp);
 
+  const handlePowerToggle = (turnOn: boolean) => {
+    if (!selectedIp) return;
+    const storageKey = `${LAST_BRIGHTNESS_PREFIX}${selectedIp}`;
+    if (turnOn) {
+      const saved = Number(localStorage.getItem(storageKey));
+      const brightness = Number.isFinite(saved) && saved > 0 ? saved : 100;
+      api.setBrightness(selectedIp, brightness).catch(noop);
+      return;
+    }
+    if (state?.brightness != null && state.brightness > 0) {
+      localStorage.setItem(storageKey, String(state.brightness));
+    }
+    api.setBrightness(selectedIp, 0).catch(noop);
+  };
+
+  const handleBrightnessChange = (brightness: number) => {
+    if (!selectedIp) return;
+    const storageKey = `${LAST_BRIGHTNESS_PREFIX}${selectedIp}`;
+    if (brightness > 0) {
+      localStorage.setItem(storageKey, String(brightness));
+    } else if (state?.brightness != null && state.brightness > 0) {
+      localStorage.setItem(storageKey, String(state.brightness));
+    }
+    api.setBrightness(selectedIp, brightness).catch(noop);
+  };
   const dynamicScenes = useMemo(() => scenes.filter((s) => s.dynamic), [scenes]);
   const whiteScenes = useMemo(() => scenes.filter((s) => !s.dynamic), [scenes]);
 
@@ -183,10 +209,7 @@ export default function App() {
             <PowerToggle
               on={isOn}
               disabled={!selectedIp || !isReachable}
-              onToggle={(on) => {
-                if (!selectedIp) return;
-                api.setPower(selectedIp, on).catch(noop);
-              }}
+              onToggle={handlePowerToggle}
             />
           </div>
 
@@ -197,10 +220,7 @@ export default function App() {
           <BrightnessSlider
             value={brightnessValue}
             disabled={controlsDisabled}
-            onChange={(brightness) => {
-              if (!selectedIp) return;
-              api.setBrightness(selectedIp, brightness).catch(noop);
-            }}
+            onChange={handleBrightnessChange}
           />
 
           <div className="h-px bg-room-700" />
