@@ -28,7 +28,7 @@ COMMAND_TIMEOUT = 3.0
 STATE_TIMEOUT = 3.0
 
 DEFAULT_BROADCAST = os.environ.get("WIZ_BROADCAST_ADDR", "255.255.255.255")
-BULB_FILE = Path(__file__).resolve().parent.parent / "bulb.json"
+BULB_FILE = Path(os.environ.get("WIZ_BULB_FILE", Path(__file__).resolve().parent.parent / "bulb.json"))
 
 # Built-in WiZ "scenes" that are actually static white looks rather than
 # moving/color effects — surfaced as White presets in the UI instead of the
