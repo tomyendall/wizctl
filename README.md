@@ -132,7 +132,7 @@ clone the repository and run the installer from its root:
 ```bash
 git clone https://github.com/tomyendall/wizctl.git
 cd wizctl
-sudo ./install.sh
+sudo bash ./install.sh
 ```
 
 The installer builds the frontend, creates a dedicated unprivileged `wizctl`
@@ -152,7 +152,7 @@ sudo journalctl -u wizctl -f
 sudo systemctl restart wizctl
 ```
 
-To upgrade, run `sudo ./install.sh` again from the updated checkout.
+To upgrade, run `sudo bash ./install.sh` again from the updated checkout.
 
 ## API summary
 
