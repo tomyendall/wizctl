@@ -1,5 +1,5 @@
 [Unit]
-Description=WiZ Local Bulb Controller
+Description=WiZ Local Bulb Controller (Go)
 After=network-online.target
 Wants=network-online.target
 
@@ -7,9 +7,9 @@ Wants=network-online.target
 Type=simple
 User=wizctl
 Group=wizctl
-WorkingDirectory=/opt/wizctl/backend
 EnvironmentFile=-/etc/default/wizctl
-ExecStart=/opt/wizctl/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${WIZCTL_PORT}
+Environment=WIZ_BULB_FILE=/var/lib/wizctl/bulb.json
+ExecStart=/opt/wizctl/wizctl
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=15
