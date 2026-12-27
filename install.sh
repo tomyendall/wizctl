@@ -22,11 +22,13 @@ import sys
 if sys.version_info < (3, 11):
     raise SystemExit("wizctl requires Python 3.11 or newer")
 PY
-NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
-if (( NODE_MAJOR < 18 )); then
-  echo "wizctl requires Node.js 18 or newer" >&2
-  exit 1
-fi
+node - <<'JS'
+const [major, minor] = process.versions.node.split(".").map(Number);
+if (!((major === 20 && minor >= 19) || (major === 22 && minor >= 12) || major > 22)) {
+  console.error("wizctl frontend requires Node.js 20.19+, 22.12+, or a later supported release");
+  process.exit(1);
+}
+JS
 
 if ! id "$SERVICE_USER" >/dev/null 2>&1; then
   useradd --system --user-group --home-dir /var/lib/wizctl --shell /usr/sbin/nologin "$SERVICE_USER"

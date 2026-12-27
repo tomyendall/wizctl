@@ -56,7 +56,7 @@ the screen goes dark with it.
   WiZ-compatible onboarding tool) is the easiest way to do it. Once a bulb
   is on your WiFi, you never need that app again.
 - Python 3.11+
-- Node 18+
+- Node.js 20.19+ or 22.12+
 
 ## Project layout
 
@@ -126,7 +126,7 @@ is a single process end to end.
 
 ## Installing as a systemd service (Linux)
 
-On a system with Python 3.11+, Node.js 18+, npm, rsync, and systemd installed,
+On a system with Python 3.11+, Node.js 20.19+ or 22.12+, npm, rsync, and systemd installed,
 clone the repository and run the installer from its root:
 
 ```bash
