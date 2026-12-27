@@ -24,7 +24,7 @@ if sys.version_info < (3, 11):
 PY
 node - <<'JS'
 const [major, minor] = process.versions.node.split(".").map(Number);
-if (!((major === 20 && minor >= 19) || major > 20 && (major !== 22 || minor >= 12) || major === 22 && minor >= 12)) {
+if (!((major === 20 && minor >= 19) || (major === 22 && minor >= 12) || major > 22)) {
   console.error("wizctl frontend requires Node.js 20.19+, 22.12+, or a later supported release");
   process.exit(1);
 }
