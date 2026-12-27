@@ -144,7 +144,7 @@ class WizManager:
         BULB_FILE.parent.mkdir(parents=True, exist_ok=True)
         temp_file = BULB_FILE.with_suffix(".tmp")
         data = [info.model_dump() for info in self._manual_bulbs.values()]
-        temp_file.write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+        temp_file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         temp_file.replace(BULB_FILE)
 
     async def add_bulb_by_ip(self, ip: str) -> BulbInfo:
