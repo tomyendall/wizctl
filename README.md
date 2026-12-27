@@ -1,225 +1,57 @@
-# wizctl
+# wizctl — WiZ Local Control (Go)
 
-A self-hosted web app for controlling Philips WiZ smart bulbs over your local
-network — no cloud, no app, no account. Runs on any machine on the same LAN
-as the bulbs (a Mac, a Raspberry Pi, whatever you've got).
+A local-network web controller for WiZ smart bulbs. The application is a single Go executable: it serves its browser UI, discovers bulbs over UDP, sends commands directly to bulbs, and streams state changes over WebSockets. It has no Python, Node.js, npm, or third-party Go module dependencies.
 
-```
-browser → HTTP / WebSocket → FastAPI backend → UDP :38899 → bulb
-```
+## Requirements
 
-The backend does all bulb communication via [`pywizlight`](https://github.com/sceniclife/pywizlight),
-which wraps the WiZ UDP JSON protocol (discovery, commands, state reads,
-retries). The frontend never talks to a bulb directly — browsers can't send
-UDP anyway.
+- Go 1.23+ to build (not required to run the compiled binary)
+- A host on the same LAN as the WiZ bulbs
+- Local Control enabled for each bulb in the WiZ mobile app
 
-Bulb state is treated as external: it can change from the wall switch, the
-official WiZ app, or a schedule at any time. The UI polls each bulb's real
-state over a WebSocket and mirrors it live — it never just assumes the last
-command it sent "stuck". The whole interface is built around that idea: a
-large ambient glow renders the bulb's actual live color and brightness, so
-the screen is a live mirror of the physical light. Flip the wall switch and
-the screen goes dark with it.
+## Build and run
 
-## Features
-
-- **Discovery + manual add** — auto-discovers bulbs via UDP broadcast, with
-  a fallback to add a bulb directly by IP (useful when broadcast discovery
-  doesn't work — see [Troubleshooting](#troubleshooting)).
-- **Power, brightness (0–100%)**
-- **White** — a continuous 2200K–6500K temperature slider, plus quick presets
-  for the bulb's built-in white looks (Warm White, Daylight, Cool White,
-  Night Light, Golden White, Dim-to-Warm, etc).
-- **Color** — an RGB wheel (debounced to avoid flooding the bulb with UDP
-  packets while dragging).
-- **Color-changing scenes** — the bulb's built-in dynamic scenes (Ocean,
-  Fireplace, Party, Jungle, …) with a live effect-speed control (10–200).
-- **Live status** — on/off, active mode, brightness, effect speed, and
-  signal quality, all driven by the WebSocket, with a clear "unreachable"
-  state if a bulb drops off the network mid-session.
-- Multiple bulbs, with a segmented selector and last-used bulb persisted
-  per browser.
-
-## Prerequisites
-
-- **Same network as the bulbs.** The host running the backend must be on the
-  same LAN as your WiZ bulbs, and normally the same 2.4GHz Wi‑Fi network
-  (WiZ bulbs are 2.4GHz-only). UDP broadcast discovery (port 38899) needs to
-  reach the bulbs' subnet — a guest network or client-isolated Wi‑Fi will
-  not work.
-- **Local Control enabled.** In the official WiZ app, each bulb has a
-  "Local Control" / "Local API" toggle — make sure it's on.
-- **The bulb must already be joined to your WiFi.** A brand-new or
-  factory-reset bulb broadcasts its own temporary setup hotspot and needs a
-  one-time handoff of your WiFi credentials — that's a different protocol
-  than everything else this app does, and the official WiZ app (or any other
-  WiZ-compatible onboarding tool) is the easiest way to do it. Once a bulb
-  is on your WiFi, you never need that app again.
-- Python 3.11+
-- Node.js 20.19+ or 22.12+
-
-## Project layout
-
-```
-backend/    FastAPI app, pywizlight bulb manager, REST + WebSocket API
-frontend/   React + TypeScript + Vite + Tailwind UI
+```sh
+go build -trimpath -o wizctl .
+WIZCTL_ADDR=0.0.0.0 WIZCTL_PORT=8080 ./wizctl
 ```
 
-## Running in development (two processes)
+Open `http://<host-ip>:8080`. UDP port 38899 must be available between the host and bulbs. Automatic discovery uses UDP broadcast. If broadcast discovery is unavailable, use **+ add by IP** to register a bulb directly. Saved bulbs default to `/var/lib/wizctl/bulb.json`; override with `WIZ_BULB_FILE`.
 
-Terminal 1 — backend:
+## Configuration
 
-```bash
-cd backend
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
+| Variable | Default | Purpose |
+|---|---|---|
+| `WIZCTL_ADDR` | `0.0.0.0` | HTTP listen address |
+| `WIZCTL_PORT` | `8080` | HTTP listen port |
+| `WIZ_BROADCAST_ADDR` | `255.255.255.255` | UDP discovery broadcast address |
+| `WIZ_BULB_FILE` | `/var/lib/wizctl/bulb.json` | Persistent registered bulb list |
 
-Terminal 2 — frontend:
+## API
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+- `GET /api/bulbs` — list bulbs
+- `POST /api/bulbs/rescan` — force UDP discovery
+- `POST /api/bulbs/add` — JSON `{"ip":"192.168.1.20"}`, validate and persist a bulb
+- `GET /api/bulbs/{ip}/state` — current state
+- `POST /api/bulbs/{ip}/power` — `{"on":true}`
+- `POST /api/bulbs/{ip}/brightness` — `{"brightness":0..100}`
+- `POST /api/bulbs/{ip}/color` — `{"r":0..255,"g":0..255,"b":0..255}`
+- `POST /api/bulbs/{ip}/temp` — `{"kelvin":2200..6500}`
+- `POST /api/bulbs/{ip}/scene` — `{"sceneId":1,"speed":10..200}`
+- `GET /api/scenes` — built-in scene metadata
+- `GET /ws/bulbs/{ip}` — WebSocket state updates
 
-Open the URL Vite prints (typically `http://localhost:5173`). The Vite dev
-server proxies `/api` and `/ws` to `localhost:8000` (see
-`frontend/vite.config.ts`), so both processes talk to each other without any
-CORS setup.
+## Install as a system service
 
-### Accessing it from your phone or another device on the LAN
+On Debian/Ubuntu, install Go 1.23+ and run:
 
-By default Vite's dev server only binds to `localhost`. To reach it from a
-phone on the same WiFi, start it with `--host`:
-
-```bash
-npm run dev -- --host
-```
-
-Vite will print a `Network` URL (e.g. `http://192.168.1.5:5173`) — open that
-on your phone. Your Mac's firewall (System Settings → Network → Firewall)
-must allow incoming connections for Node and Python, or the phone will just
-time out. If you'd rather not juggle two processes on mobile, build once
-(`npm run build`) and only run the backend — see below — then hit its port
-directly from your phone.
-
-## Running in production (one process)
-
-Build the frontend, then let FastAPI serve the compiled static assets:
-
-```bash
-cd frontend
-npm install
-npm run build          # outputs frontend/dist
-
-cd ../backend
-python3 -m venv .venv && source .venv/bin/activate   # if not already created
-pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-
-Visit `http://<host-ip>:8000` from any device on the LAN. `backend/app/main.py`
-mounts `frontend/dist` and serves `index.html` for any non-API route, so this
-is a single process end to end.
-
-## Installing as a systemd service (Linux)
-
-On a system with Python 3.11+, Node.js 20.19+ or 22.12+, npm, rsync, and systemd installed,
-clone the repository and run the installer from its root:
-
-```bash
-git clone https://github.com/tomyendall/wizctl.git
-cd wizctl
+```sh
 sudo bash ./install.sh
 ```
 
-The installer builds the frontend, creates a dedicated unprivileged `wizctl`
-account, installs the application under `/opt/wizctl`, creates a Python
-virtual environment, and enables `wizctl.service`. The service listens on
-port 8000 by default.
+The installer builds the executable, installs it under `/opt/wizctl`, creates a restricted service account, stores persistent state under `/var/lib/wizctl`, and enables `wizctl.service`. Configure the service in `/etc/default/wizctl`.
 
-Configuration is in `/etc/default/wizctl`. You can change `WIZCTL_PORT` or
-`WIZ_BROADCAST_ADDR` there. The saved bulb list is stored separately at
-`/var/lib/wizctl/bulb.json` and survives application upgrades.
+## Offline operation and network security
 
-Useful service commands:
+After Local Control is enabled, wizctl communicates directly with bulbs on the LAN over UDP. The application does not need internet access. Allow controller-to-bulb UDP port 38899 and UDP broadcast for discovery; manual IP registration does not need broadcast. Restrict the web interface to trusted LAN clients or put it behind an authenticated reverse proxy on untrusted networks.
 
-```bash
-sudo systemctl status wizctl
-sudo journalctl -u wizctl -f
-sudo systemctl restart wizctl
-```
-
-To upgrade, run `sudo bash ./install.sh` again from the updated checkout.
-
-## API summary
-
-REST (JSON):
-
-- `GET /api/bulbs` — cached list of discovered bulbs
-- `POST /api/bulbs/rescan` — force a fresh UDP discovery broadcast
-- `POST /api/bulbs/add` `{ip}` — add a bulb directly by IP, bypassing
-  broadcast discovery entirely
-- `GET /api/bulbs/{ip}/state` — normalized current state
-- `POST /api/bulbs/{ip}/power` `{on}`
-- `POST /api/bulbs/{ip}/brightness` `{brightness: 0-100}`
-- `POST /api/bulbs/{ip}/color` `{r,g,b}`
-- `POST /api/bulbs/{ip}/temp` `{kelvin: 2200-6500}`
-- `POST /api/bulbs/{ip}/scene` `{sceneId, speed?: 10-200}` — `speed` only
-  applies to color-changing scenes, ignored for static white looks
-- `GET /api/scenes` — built-in WiZ scenes, each tagged `dynamic: true/false`
-  (color-changing effect vs. a static white look)
-
-WebSocket:
-
-- `GET /ws/bulbs/{ip}` — pushes the normalized state object whenever it
-  changes (polls every ~2s, plus immediately after any command sent through
-  the REST API). Pushes `{reachable: false, ...}` if the bulb stops
-  responding — e.g. unplugged, or off the wall switch.
-
-Every bulb call is wrapped in try/except with a timeout; a slow or dead bulb
-never produces a 500, it produces a `reachable: false` state. A failed call
-also evicts its cached connection so the next attempt gets a fresh UDP
-socket (pywizlight never recreates a socket that hit an OS-level error).
-
-## Troubleshooting
-
-- **"No bulbs found" even though the bulb is on and working in the WiZ
-  app.** UDP broadcast discovery is flaky on some networks — most notably
-  Mac WiFi, where broadcast replies can get silently dropped by the OS even
-  though direct point-to-point UDP works fine. Use **"+ add by IP"** in the
-  header (or on the empty state) with the bulb's IP address — check your
-  router's DHCP client list, or the WiZ app's device info screen, to find
-  it. You can also try setting `WIZ_BROADCAST_ADDR` to your subnet's
-  broadcast address (e.g. `192.168.1.255` instead of the default
-  `255.255.255.255`) as an env var before starting the backend.
-- **Commands work but then everything to that bulb times out forever
-  afterward.** This was a real bug we hit and fixed — see the "evicts its
-  cached connection" note above. If you're still seeing it, you're probably
-  on an older copy of `wiz_manager.py`.
-- **A phone/another device can't reach the app at all.** Almost always the
-  macOS Firewall silently blocking the incoming connection. See
-  [Accessing it from your phone](#accessing-it-from-your-phone-or-another-device-on-the-lan).
-- **macOS "Local Network" privacy permission.** Since macOS Sonoma, apps
-  need explicit permission (System Settings → Privacy & Security → Local
-  Network) to talk to devices on your LAN subnet. If Python has never been
-  granted it, every bulb call will silently time out even on a network
-  where a manual `nc`/`curl` test works fine.
-
-## Design notes
-
-The UI is built around one idea: the bulb is the only light in the room. A
-radial glow behind the controls renders the bulb's actual live color (RGB in
-color mode, the correlated color of its Kelvin in white mode, or a neutral
-warm tone for white-look scenes) and its size and intensity track
-brightness — driven entirely by the WebSocket, not by echoing the last
-command sent. A small bulb glyph mirrors the same color as a more literal
-"this is the light" readout. Sliders hold local optimistic state while
-dragging (rather than being fully server-controlled) so they stay smooth
-even with round-trip latency to the bulb.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+**Implementation note:** WiZ device firmware varies. Verify discovery and every command against your particular bulbs before replacing a working installation. The scene catalogue is currently a built-in subset and may need extending for additional firmware-reported scene IDs.
