@@ -8,7 +8,7 @@ interface BrightnessSliderProps {
 
 export function BrightnessSlider({ value, disabled, onChange }: BrightnessSliderProps) {
   const [local, setLocal] = useOptimisticValue(value, onChange, 80);
-  const pct = ((local - 10) / 90) * 100;
+  const pct = local;
   const fillColor = disabled ? "#3a3d43" : "#e5e5e5";
 
   return (
@@ -22,7 +22,7 @@ export function BrightnessSlider({ value, disabled, onChange }: BrightnessSlider
       <input
         id="brightness"
         type="range"
-        min={10}
+        min={0}
         max={100}
         step={1}
         value={local}
