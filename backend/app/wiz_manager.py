@@ -289,8 +289,14 @@ class WizManager:
     async def set_brightness(self, ip: str, brightness_pct: int) -> None:
         bulb = self._get_or_create(ip)
         try:
+            brightness = max(0, min(100, brightness_pct))
+            pilot = PilotBuilder(brightness=brightness_to_255(brightness))
+            if brightness == 0:
+                # pywizlight clamps brightness to at least 1%; override that
+                # clamp so the WiZ setPilot request carries dimming=0.
+                pilot.pilot_params["dimming"] = 0
             await asyncio.wait_for(
-                bulb.turn_on(PilotBuilder(brightness=brightness_to_255(brightness_pct))),
+                bulb.turn_on(pilot),
                 timeout=COMMAND_TIMEOUT,
             )
         except BULB_ERRORS as exc:
