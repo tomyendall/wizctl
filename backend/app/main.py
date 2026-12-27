@@ -36,7 +36,12 @@ def _trigger(ip: str) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await manager.discover()
+    has_reachable_saved_bulb = await manager.load_saved_bulbs()
+    if has_reachable_saved_bulb:
+        logger.info("At least one saved bulb is reachable; skipping discovery.")
+    else:
+        logger.info("No saved bulbs are reachable; falling back to discovery.")
+        await manager.discover(force=True)
     yield
 
 
