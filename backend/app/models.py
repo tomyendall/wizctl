@@ -32,7 +32,7 @@ class PowerRequest(BaseModel):
 
 
 class BrightnessRequest(BaseModel):
-    brightness: int = Field(ge=10, le=100)
+    brightness: int = Field(ge=0, le=100)
 
 
 class ColorRequest(BaseModel):
