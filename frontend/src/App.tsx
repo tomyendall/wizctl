@@ -61,29 +61,33 @@ export default function App() {
   }, [selectedIp]);
 
   const { state, connected } = useBulbState(selectedIp);
+  const [sliderBrightness, setSliderBrightness] = useState(100);
+
+  // Keep the slider independent from the bulb state: turning the bulb off
+  // reports brightness=0, but must not erase the user's chosen level.
+  useEffect(() => {
+    if (!selectedIp) return;
+    const saved = Number(localStorage.getItem(`${LAST_BRIGHTNESS_PREFIX}${selectedIp}`));
+    setSliderBrightness(Number.isFinite(saved) && saved > 0 ? saved : 100);
+  }, [selectedIp]);
+
+  useEffect(() => {
+    if (!selectedIp || state?.ip !== selectedIp || state.brightness <= 0) return;
+    setSliderBrightness(state.brightness);
+    localStorage.setItem(`${LAST_BRIGHTNESS_PREFIX}${selectedIp}`, String(state.brightness));
+  }, [selectedIp, state?.ip, state?.brightness]);
 
   const handlePowerToggle = (turnOn: boolean) => {
     if (!selectedIp) return;
-    const storageKey = `${LAST_BRIGHTNESS_PREFIX}${selectedIp}`;
-    if (turnOn) {
-      const saved = Number(localStorage.getItem(storageKey));
-      const brightness = Number.isFinite(saved) && saved > 0 ? saved : 100;
-      api.setBrightness(selectedIp, brightness).catch(noop);
-      return;
-    }
-    if (state?.brightness != null && state.brightness > 0) {
-      localStorage.setItem(storageKey, String(state.brightness));
-    }
-    api.setBrightness(selectedIp, 0).catch(noop);
+    // Zero turns the bulb off; the current slider value turns it back on.
+    api.setBrightness(selectedIp, turnOn ? sliderBrightness : 0).catch(noop);
   };
 
   const handleBrightnessChange = (brightness: number) => {
     if (!selectedIp) return;
-    const storageKey = `${LAST_BRIGHTNESS_PREFIX}${selectedIp}`;
+    setSliderBrightness(brightness);
     if (brightness > 0) {
-      localStorage.setItem(storageKey, String(brightness));
-    } else if (state?.brightness != null && state.brightness > 0) {
-      localStorage.setItem(storageKey, String(state.brightness));
+      localStorage.setItem(`${LAST_BRIGHTNESS_PREFIX}${selectedIp}`, String(brightness));
     }
     api.setBrightness(selectedIp, brightness).catch(noop);
   };
@@ -218,7 +222,7 @@ export default function App() {
           <div className="h-px bg-room-700" />
 
           <BrightnessSlider
-            value={brightnessValue}
+            value={sliderBrightness}
             disabled={controlsDisabled}
             onChange={handleBrightnessChange}
           />
