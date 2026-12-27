@@ -72,7 +72,7 @@ export default function App() {
   }, [selectedIp]);
 
   useEffect(() => {
-    if (!selectedIp || state?.ip !== selectedIp || state.brightness <= 0) return;
+    if (!selectedIp || !state || state.ip !== selectedIp || state.brightness <= 0) return;
     setSliderBrightness(state.brightness);
     localStorage.setItem(`${LAST_BRIGHTNESS_PREFIX}${selectedIp}`, String(state.brightness));
   }, [selectedIp, state?.ip, state?.brightness]);
@@ -113,7 +113,6 @@ export default function App() {
   }, [state?.rgb]);
 
   const kelvinValue = state?.kelvin ?? 2700;
-  const brightnessValue = state?.brightness ?? 100;
   const isOn = state?.on ?? false;
   const isReachable = state?.reachable ?? false;
   const controlsDisabled = !selectedIp || !isReachable;
