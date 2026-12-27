@@ -71,6 +71,7 @@ grep -q '^WIZ_BROADCAST_ADDR=' /etc/default/wizctl || echo 'WIZ_BROADCAST_ADDR=2
 install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 /var/lib/wizctl
 systemctl daemon-reload
 systemctl enable --now wizctl.service
+systemctl restart wizctl.service
 
 echo
 echo "wizctl is installed and running."
